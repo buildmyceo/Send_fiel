@@ -1145,7 +1145,7 @@
     setTimeout(() => renderInstallModal(), 500);
   }
 
-  // Welcome Splash auto-dismiss (every page open shows colorful Send_fiel welcome)
+  // Welcome Splash auto-dismiss (every page open shows colorful Send_file welcome)
   const welcomeSplash = $("welcomeSplash");
   if (welcomeSplash) {
     const dismissSplash = () => {

@@ -1422,9 +1422,9 @@ def register_cli_files(state: AppState, file_paths: List[str]) -> Optional[str]:
 
 
 WELCOME_BANNER_LINES = (
-    r"  ____  _____ _   _ ____         _____ ___ _____ _     ",
-    r" / ___|| ____| \ | |  _ \       |  ___|_ _| ____| |    ",
-    r" \___ \|  _| |  \| | | | |      | |_   | ||  _| | |    ",
+    r"  ____  _____ _   _ ____         _____ ___ _     _____ ",
+    r" / ___|| ____| \ | |  _ \       |  ___|_ _| |   | ____|",
+    r" \___ \|  _| |  \| | | | |      | |_   | || |   |  _|  ",
     r"  ___) | |___| |\  | |_| |      |  _|  | || |___| |___ ",
     r" |____/|_____|_| \_|____/ _____ |_|   |___|_____|_____|",
     r"                         |_____|                       ",
@@ -1450,7 +1450,7 @@ def _render_banner_frame(shift: int) -> str:
 
 
 def print_welcome_banner(animate: bool = True) -> None:
-    """Display a big colorful animated WELCOME TO SEND_FIEL banner in Terminal."""
+    """Display a big colorful animated WELCOME TO SEND_FILE banner in Terminal."""
     if not sys.stdout.isatty() or not animate:
         print("\n  W E L C O M E   T O")
         print("\n".join(WELCOME_BANNER_LINES))
@@ -1528,7 +1528,7 @@ def main() -> int:
         qr_label = "SCAN ON iPHONE OR ANDROID TO SEND FILES TO THIS PC"
 
     print("=" * 60)
-    print(f"  Send_fiel (QRDrop) running on {host_name} ({platform.system()})")
+    print(f"  Send_file (QRDrop) running on {host_name} ({platform.system()})")
     print("=" * 60)
     print(f"  PC Dashboard  : http://127.0.0.1:{port}")
     print(f"  Mobile URL    : {primary_url}")

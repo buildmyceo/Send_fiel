@@ -1,6 +1,6 @@
 {
-  "name": "Send_fiel — Wi-Fi File Share",
-  "short_name": "Send_fiel",
+  "name": "Send_file — Wi-Fi File Share",
+  "short_name": "Send_file",
   "description": "One-click local Wi-Fi file and text sharing across Mac, PC, iOS, and Android.",
   "start_url": "/?source=pwa",
   "scope": "/",

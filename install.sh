@@ -23,9 +23,9 @@ trap cleanup EXIT
 
 show_welcome_banner() {
   local -a art=(
-    '  ____  _____ _   _ ____         _____ ___ _____ _     '
-    ' / ___|| ____| \ | |  _ \       |  ___|_ _| ____| |    '
-    ' \___ \|  _| |  \| | | | |      | |_   | ||  _| | |    '
+    '  ____  _____ _   _ ____         _____ ___ _     _____ '
+    ' / ___|| ____| \ | |  _ \       |  ___|_ _| |   | ____|'
+    ' \___ \|  _| |  \| | | | |      | |_   | || |   |  _|  '
     '  ___) | |___| |\  | |_| |      |  _|  | || |___| |___ '
     ' |____/|_____|_| \_|____/ _____ |_|   |___|_____|_____|'
     '                         |_____|                       '
@@ -62,7 +62,7 @@ show_welcome_banner() {
 }
 
 show_welcome_banner
-echo "==> Installing Send_fiel (QRDrop)..."
+echo "==> Installing Send_file (QRDrop)..."
 
 PYTHON_BIN=""
 if command -v python3 >/dev/null 2>&1; then
@@ -133,15 +133,15 @@ done
 
 echo ""
 if [ -t 1 ]; then
-  printf '\033[1;38;5;48mWelcome to Send_fiel — installed successfully!\033[0m\n'
+  printf '\033[1;38;5;48mWelcome to Send_file — installed successfully!\033[0m\n'
 else
-  echo "Welcome to Send_fiel — installed successfully!"
+  echo "Welcome to Send_file — installed successfully!"
 fi
 echo "  Installed to : $INSTALL_DIR"
 echo "  Command      : $BIN_DIR/send"
 echo ""
 echo "Usage:"
-echo "  send                  # Start Send_fiel and open the webpage"
+echo "  send                  # Start Send_file and open the webpage"
 echo "  send --tunnel         # Start with Anywhere HTTPS Tunnel (works over VPN/5G)"
 echo "  send file1.pdf        # Share specific file(s) immediately via QR"
 echo ""

@@ -1,4 +1,4 @@
-# QRDrop (`send`) — Instant Wi-Fi & QR File Transfer
+# Send_file (`send`) — Instant Wi-Fi & QR File Transfer
 
 Send files between **Mac / Windows / Linux**, **iPhone / iPad**, and **Android** with one command: type **`send`** in your terminal and the webpage opens automatically with live QR codes.
 
@@ -29,7 +29,7 @@ Send files between **Mac / Windows / Linux**, **iPhone / iPad**, and **Android**
   ```powershell
   irm "https://raw.githubusercontent.com/buildmyceo/Send_fiel/main/install.ps1" -OutFile install.ps1; powershell -ExecutionPolicy Bypass -File .\install.ps1; Remove-Item install.ps1
   ```
-  *(If you fork or push under a different repo name, set `QRDROP_REPO="youruser/yourrepo"` before running.)*
+  *(If you fork or push under a different repo name, set `QRDROP_REPO="youruser/yourrepo"` before running. On Windows, the installer automatically avoids the Microsoft Store `python` stub and sets up a portable Python 3.12 runtime if Python isn't installed yet.)*
 
 ---
 
