@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1120">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="QRDrop">
+  <title>QRDrop — Wi-Fi File Share</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="/icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="/icon-192.png" alt="QRDrop" class="brand-icon">
+        <div>
+          <div class="brand-title">QRDrop</div>
+          <div id="connectionSubtitle" class="brand-sub">Connecting to local Wi-Fi...</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="deviceNameBtn" class="pill-btn" type="button" title="Rename this device">
+          <span class="status-dot" id="sseDot"></span>
+          <span id="deviceNameLabel">This Device</span>
+        </button>
+        <button id="installAppBtn" class="pill-btn accent hidden" type="button">
+          Install Mobile App
+        </button>
+        <button id="lockToggleBtn" class="pill-btn hidden" type="button" title="Toggle PIN / QR Security">
+          <span id="lockToggleLabel">Open Wi-Fi</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Offline / Disconnected Banner (for installed PWA when PC isn't reachable) -->
+    <section id="offlineBanner" class="banner warning hidden">
+      <div class="banner-body">
+        <strong>Cannot reach PC server.</strong>
+        <span>Make sure your PC and phone are on the same Wi-Fi and QRDrop is running on the PC.</span>
+      </div>
+      <div class="banner-actions">
+        <button id="retryConnectBtn" class="btn small primary" type="button">Retry</button>
+        <button id="changeHostBtn" class="btn small" type="button">Switch IP</button>
+      </div>
+    </section>
+
+    <!-- PIN Lock Gate -->
+    <section id="pinGate" class="card pin-gate hidden">
+      <h2>PIN Required</h2>
+      <p class="muted">Enter the 4-digit PIN shown on your PC dashboard, or scan the QR code again to unlock automatically.</p>
+      <form id="pinForm" class="pin-form">
+        <input id="pinInput" type="tel" inputmode="numeric" maxlength="6" placeholder="4-digit PIN" autocomplete="one-time-code" required>
+        <button class="btn primary" type="submit">Unlock</button>
+      </form>
+      <div id="pinError" class="error-text hidden"></div>
+    </section>
+
+    <!-- Main Content -->
+    <main id="mainContent" class="main-grid">
+
+      <!-- PC HOST CONTROLS BAR -->
+      <section id="hostBar" class="host-bar card hidden">
+        <div class="host-bar-group">
+          <label class="field-label" for="endpointSelect">Wi-Fi QR Address</label>
+          <select id="endpointSelect" class="select-input"></select>
+          <button id="copyUrlBtn" class="btn small" type="button">Copy URL</button>
+          <button id="tunnelToggleBtn" class="btn small accent hidden" type="button">Use HTTPS Tunnel</button>
+        </div>
+
+        <div class="host-bar-group">
+          <span class="field-label">Save Mobile Files To</span>
+          <code id="receiveDirText" class="path-chip">...</code>
+          <button id="openFolderBtn" class="btn small" type="button">Open Folder</button>
+          <button id="changeFolderBtn" class="btn small" type="button">Change</button>
+        </div>
+
+        <div id="hostPinBadge" class="pin-badge hidden">
+          PIN: <strong id="hostPinValue">----</strong>
+        </div>
+      </section>
+
+      <!-- MOBILE INCOMING BATCH HERO (highlighted when ?mode=receive&batch=... or when PC sends files) -->
+      <section id="receiveHeroCard" class="card receive-hero hidden">
+        <div class="card-head">
+          <div>
+            <span class="eyebrow">Ready on This Device</span>
+            <h2 id="receiveHeroTitle">Incoming Files</h2>
+          </div>
+          <div class="card-head-actions">
+            <a id="receiveZipBtn" class="btn primary hidden" href="#" download>Download All (.zip)</a>
+            <button id="dismissReceiveHeroBtn" class="btn small ghost" type="button">Show All</button>
+          </div>
+        </div>
+        <div id="receiveHeroList" class="hero-file-list"></div>
+      </section>
+
+      <!-- PC DUAL QR SECTION (Receive from Mobile | Send to Mobile) -->
+      <section id="pcQrGrid" class="dual-grid hidden">
+        <!-- Card 1: Mobile -> PC -->
+        <article class="card qr-card">
+          <div class="card-head">
+            <div>
+              <span class="eyebrow">Mobile &rarr; PC</span>
+              <h2>Receive from Mobile</h2>
+            </div>
+            <div class="segmented" role="group" aria-label="Receive QR Mode">
+              <button id="qrModeUploadBtn" class="seg-btn active" type="button">Upload QR</button>
+              <button id="qrModeInstallBtn" class="seg-btn" type="button">App QR</button>
+            </div>
+          </div>
+
+          <p id="receiveQrHint" class="muted">
+            Scan with your iPhone or Android camera to send photos, videos, or any files directly into your PC folder.
+          </p>
+
+          <div class="qr-box">
+            <img id="receiveQrImg" class="qr-image" alt="Scan to upload files to PC">
+          </div>
+
+          <div class="qr-footer">
+            <code id="receiveQrUrlText" class="url-chip"></code>
+            <button id="copyReceiveQrBtn" class="btn small" type="button">Copy</button>
+          </div>
+
+          <div id="tunnelHelpBar" class="tunnel-help hidden">
+            <span id="tunnelHelpText" class="muted">Phone not opening? VPN, firewall, or Wi-Fi isolation may block local IPs.</span>
+            <button id="tunnelCardBtn" class="btn small accent" type="button">Switch to HTTPS Tunnel</button>
+          </div>
+        </article>
+
+        <!-- Card 2: PC -> Mobile -->
+        <article class="card qr-card">
+          <div class="card-head">
+            <div>
+              <span class="eyebrow">PC &rarr; Mobile / Device</span>
+              <h2>Send to Mobile</h2>
+            </div>
+            <button id="pcResetSendQrBtn" class="btn small ghost hidden" type="button">Clear QR</button>
+          </div>
+
+          <div id="pcDropZone" class="dropzone" tabindex="0">
+            <input id="pcFileInput" type="file" multiple hidden>
+            <input id="pcFolderInput" type="file" webkitdirectory directory multiple hidden>
+            <div class="dropzone-icon">&#8645;</div>
+            <div class="dropzone-title">Drop files here to send to Mobile</div>
+            <div class="dropzone-sub">or pick files / folders — an instant Download QR appears</div>
+            <div class="dropzone-buttons">
+              <button id="pcPickFilesBtn" class="btn primary" type="button">Choose Files</button>
+              <button id="pcPickFolderBtn" class="btn" type="button">Choose Folder</button>
+            </div>
+          </div>
+
+          <!-- Active PC-to-Mobile QR Preview -->
+          <div id="pcSendQrPanel" class="send-qr-panel hidden">
+            <div class="send-qr-meta">
+              <strong id="pcSendQrTitle">Scan on Mobile to Download</strong>
+              <span id="pcSendQrSub" class="muted"></span>
+            </div>
+            <div class="qr-box compact">
+              <img id="pcSendQrImg" class="qr-image" alt="Scan to download files on mobile">
+            </div>
+            <div class="qr-footer">
+              <code id="pcSendQrUrlText" class="url-chip"></code>
+              <button id="copyPcSendQrBtn" class="btn small" type="button">Copy</button>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- MOBILE SEND CARD (shown on phones/tablets/remote devices) -->
+      <section id="mobileSendCard" class="card mobile-send-card hidden">
+        <div class="card-head">
+          <div>
+            <span class="eyebrow">One-Tap Upload</span>
+            <h2>Send Files from This Device</h2>
+          </div>
+          <button id="mobileShareLastQrBtn" class="btn small accent hidden" type="button">Show QR</button>
+        </div>
+
+        <div class="target-row">
+          <span class="field-label">Send to:</span>
+          <div id="mobileTargetPills" class="target-pills"></div>
+        </div>
+
+        <div id="mobileDropZone" class="dropzone mobile-dropzone">
+          <input id="mobileFileInput" type="file" multiple hidden>
+          <div class="dropzone-icon">&#8679;</div>
+          <div class="dropzone-title">Tap to Pick Files, Photos, or Videos</div>
+          <div class="dropzone-sub">Works with any file type &amp; large videos at full Wi-Fi speed</div>
+          <div class="dropzone-buttons">
+            <button id="mobilePickFilesBtn" class="btn primary large" type="button">Choose Files</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- LIVE UPLOAD QUEUE / PROGRESS -->
+      <section id="uploadProgressCard" class="card hidden">
+        <div class="card-head">
+          <h3>Transferring...</h3>
+          <span id="uploadSummaryText" class="muted"></span>
+        </div>
+        <div id="uploadList" class="upload-list"></div>
+      </section>
+
+      <!-- QUICK TEXT / LINK SHARE -->
+      <section class="card text-share-card">
+        <form id="textShareForm" class="text-share-form">
+          <textarea id="textShareInput" rows="2" placeholder="Send a link, OTP, note, or text between your phone and PC..."></textarea>
+          <div class="text-share-actions">
+            <select id="textTargetSelect" class="select-input compact" aria-label="Text target"></select>
+            <button class="btn primary" type="submit">Send Text</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- CONNECTED DEVICES -->
+      <section class="card devices-card">
+        <div class="card-head">
+          <h3>Connected Devices on Wi-Fi</h3>
+          <span id="devicesCount" class="badge">0 online</span>
+        </div>
+        <div id="devicesList" class="devices-list"></div>
+      </section>
+
+      <!-- TRANSFER FEED -->
+      <section class="card feed-card">
+        <div class="card-head">
+          <div>
+            <h3>Shared Files &amp; Messages</h3>
+            <span id="feedSubtitle" class="muted">Live sync across all devices</span>
+          </div>
+          <div class="card-head-actions">
+            <button id="clearFeedBtn" class="btn small ghost" type="button">Clear List</button>
+          </div>
+        </div>
+        <div id="feedEmpty" class="empty-state">
+          No files shared yet. Drop a file or scan a QR code to transfer instantly!
+        </div>
+        <div id="feedList" class="feed-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- QR Modal (for sharing any item or device-to-device QR on mobile/PC) -->
+  <div id="qrModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="modal-backdrop" data-close="qrModal"></div>
+    <div class="modal-card">
+      <div class="card-head">
+        <h3 id="qrModalTitle">Scan QR Code</h3>
+        <button class="btn small ghost" type="button" data-close="qrModal">&times;</button>
+      </div>
+      <p id="qrModalSub" class="muted"></p>
+      <div class="qr-box">
+        <img id="qrModalImg" class="qr-image" alt="QR Code">
+      </div>
+      <div class="qr-footer">
+        <code id="qrModalUrl" class="url-chip"></code>
+        <button id="qrModalCopyBtn" class="btn small" type="button">Copy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Install Mobile App Modal -->
+  <div id="installModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
+    <div class="modal-backdrop" data-close="installModal"></div>
+    <div class="modal-card">
+      <div class="card-head">
+        <h3 id="installModalTitle">Make QRDrop an App on Your Phone</h3>
+        <button class="btn small ghost" type="button" data-close="installModal">&times;</button>
+      </div>
+      <div id="installInstructions" class="install-steps"></div>
+      <div class="tip-box">
+        <strong>Pro Tip:</strong> If your Mac/PC Wi-Fi IP changes later, use the <code>.local</code> address in the PC bar before adding to your Home Screen so the app reconnects automatically.
+      </div>
+    </div>
+  </div>
+
+  <!-- Switch IP Modal (for offline/IP-changed recovery on PWA) -->
+  <div id="switchHostModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="switchHostModal"></div>
+    <div class="modal-card">
+      <div class="card-head">
+        <h3>Connect to Another PC Address</h3>
+        <button class="btn small ghost" type="button" data-close="switchHostModal">&times;</button>
+      </div>
+      <p class="muted">Enter the Mobile URL shown on your PC terminal or dashboard (for example <code>http://192.168.1.24:8765</code> or <code>http://MyMac.local:8765</code>).</p>
+      <form id="switchHostForm" class="stack-form">
+        <input id="switchHostInput" type="url" placeholder="http://192.168.1.x:8765" required>
+        <button class="btn primary" type="submit">Open Address</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
