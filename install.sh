@@ -6,7 +6,7 @@ set -euo pipefail
 
 INSTALL_DIR="${QRDROP_HOME:-$HOME/.qrdrop}"
 BIN_DIR="$HOME/.local/bin"
-QRDROP_REPO="${QRDROP_REPO:-buildmyceo/qrdrop}"
+QRDROP_REPO="${QRDROP_REPO:-buildmyceo/Send_fiel}"
 QRDROP_BRANCH="${QRDROP_BRANCH:-main}"
 DOWNLOAD_URL="${QRDROP_DOWNLOAD_URL:-https://github.com/$QRDROP_REPO/archive/refs/heads/$QRDROP_BRANCH.tar.gz}"
 

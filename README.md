@@ -11,18 +11,18 @@ Once this repository is pushed to GitHub (`<USER>/<REPO>`):
 
 - **Mac / Linux:**
   ```bash
-  curl -fsSL "https://raw.githubusercontent.com/buildmyceo/qrdrop/main/install.sh" | bash
+  curl -fsSL "https://raw.githubusercontent.com/buildmyceo/Send_fiel/main/install.sh" | bash
   ```
 - **Windows (PowerShell):**
   ```powershell
-  irm "https://raw.githubusercontent.com/buildmyceo/qrdrop/main/install.ps1" | iex
+  irm "https://raw.githubusercontent.com/buildmyceo/Send_fiel/main/install.ps1" | iex
   ```
-  *(If you push under a different repo name, set `QRDROP_REPO="youruser/yourrepo"` before running.)*
+  *(If you fork or push under a different repo name, set `QRDROP_REPO="youruser/yourrepo"` before running.)*
 
 ### Option B: Clone or Download ZIP from GitHub
 ```bash
-git clone https://github.com/buildmyceo/qrdrop.git
-cd qrdrop
+git clone https://github.com/buildmyceo/Send_fiel.git
+cd Send_fiel
 ./install.sh        # Mac / Linux
 ```
 Or on Windows PowerShell inside the extracted folder:
@@ -73,15 +73,9 @@ VPNs (such as Cloudflare WARP), macOS Firewall / Local Network Privacy, or Wi-Fi
 
 ---
 
-## 4. Push This Folder to GitHub
+## 4. Push Updates to GitHub
 
 ```bash
 cd /Users/chintukumar/Send_fiel
-gh auth login -h github.com
-gh repo create qrdrop --public --source=. --remote=origin --push
-```
-Or push to an existing empty GitHub repo:
-```bash
-git remote add origin https://github.com/<YOUR_USERNAME>/<YOUR_REPO>.git
-git push -u origin main
+git push origin main
 ```

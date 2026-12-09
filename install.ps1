@@ -5,7 +5,7 @@ $ErrorActionPreference = "Stop"
 
 $InstallDir = if ($env:QRDROP_HOME) { $env:QRDROP_HOME } else { Join-Path $env:LOCALAPPDATA "QRDrop" }
 $BinDir = Join-Path $InstallDir "bin"
-$Repo = if ($env:QRDROP_REPO) { $env:QRDROP_REPO } else { "buildmyceo/qrdrop" }
+$Repo = if ($env:QRDROP_REPO) { $env:QRDROP_REPO } else { "buildmyceo/Send_fiel" }
 $Branch = if ($env:QRDROP_BRANCH) { $env:QRDROP_BRANCH } else { "main" }
 $DownloadUrl = if ($env:QRDROP_DOWNLOAD_URL) { $env:QRDROP_DOWNLOAD_URL } else { "https://github.com/$Repo/archive/refs/heads/$Branch.zip" }
 
