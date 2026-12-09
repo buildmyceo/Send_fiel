@@ -6,12 +6,12 @@ set -euo pipefail
 
 INSTALL_DIR="${QRDROP_HOME:-$HOME/.qrdrop}"
 BIN_DIR="$HOME/.local/bin"
-DEFAULT_TAR_URL="__QRDROP_TAR_URL__"
-DOWNLOAD_URL="${QRDROP_DOWNLOAD_URL:-$DEFAULT_TAR_URL}"
+QRDROP_REPO="${QRDROP_REPO:-buildmyceo/qrdrop}"
+QRDROP_BRANCH="${QRDROP_BRANCH:-main}"
+DOWNLOAD_URL="${QRDROP_DOWNLOAD_URL:-https://github.com/$QRDROP_REPO/archive/refs/heads/$QRDROP_BRANCH.tar.gz}"
 
 echo "==> Installing QRDrop..."
 
-# Ensure Python 3 is available
 PYTHON_BIN=""
 if command -v python3 >/dev/null 2>&1; then
   PYTHON_BIN="$(command -v python3)"
@@ -22,7 +22,7 @@ else
   exit 1
 fi
 
-# Locate local source files if run from an extracted folder or cloned repo
+# Use local files if run inside a cloned/downloaded repo folder
 SRC_DIR=""
 if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
   CANDIDATE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -40,13 +40,8 @@ cleanup() {
 trap cleanup EXIT
 
 if [ -z "$SRC_DIR" ]; then
-  if [ -z "$DOWNLOAD_URL" ] || [ "$DOWNLOAD_URL" = "__QRDROP_TAR_URL__" ]; then
-    echo "Error: No local qrdrop.py found and no Supabase download URL configured." >&2
-    echo "Pass QRDROP_DOWNLOAD_URL=<your-supabase-public-qrdrop.tar.gz-url> or run ./install.sh inside the extracted folder." >&2
-    exit 1
-  fi
   TMP_DIR="$(mktemp -d)"
-  echo "==> Downloading QRDrop from Supabase Storage..."
+  echo "==> Downloading QRDrop from GitHub ($DOWNLOAD_URL)..."
   curl -fsSL "$DOWNLOAD_URL" -o "$TMP_DIR/qrdrop.tar.gz"
   mkdir -p "$TMP_DIR/extracted"
   tar -xzf "$TMP_DIR/qrdrop.tar.gz" -C "$TMP_DIR/extracted"
@@ -74,7 +69,7 @@ exec "$PYTHON_BIN" "$INSTALL_DIR/qrdrop.py" "\$@"
 EOF
 chmod +x "$BIN_DIR/send"
 
-# Also link into standard writable system PATH dirs so `send` works immediately without opening a new shell
+# Symlink into standard writable bin dirs so `send` works immediately
 for sys_bin in /opt/homebrew/bin /usr/local/bin; do
   if [ -d "$sys_bin" ] && [ -w "$sys_bin" ]; then
     ln -sf "$BIN_DIR/send" "$sys_bin/send"

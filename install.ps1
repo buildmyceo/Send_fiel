@@ -5,12 +5,12 @@ $ErrorActionPreference = "Stop"
 
 $InstallDir = if ($env:QRDROP_HOME) { $env:QRDROP_HOME } else { Join-Path $env:LOCALAPPDATA "QRDrop" }
 $BinDir = Join-Path $InstallDir "bin"
-$DefaultZipUrl = "__QRDROP_ZIP_URL__"
-$DownloadUrl = if ($env:QRDROP_DOWNLOAD_URL) { $env:QRDROP_DOWNLOAD_URL } else { $DefaultZipUrl }
+$Repo = if ($env:QRDROP_REPO) { $env:QRDROP_REPO } else { "buildmyceo/qrdrop" }
+$Branch = if ($env:QRDROP_BRANCH) { $env:QRDROP_BRANCH } else { "main" }
+$DownloadUrl = if ($env:QRDROP_DOWNLOAD_URL) { $env:QRDROP_DOWNLOAD_URL } else { "https://github.com/$Repo/archive/refs/heads/$Branch.zip" }
 
 Write-Host "==> Installing QRDrop..." -ForegroundColor Cyan
 
-# Check Python 3
 $HasPy = (Get-Command py -ErrorAction SilentlyContinue) -or (Get-Command python -ErrorAction SilentlyContinue)
 if (-not $HasPy) {
     Write-Error "Python 3 is required. Download it from https://www.python.org/downloads/ and check 'Add Python to PATH'."
@@ -25,15 +25,11 @@ if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot "qrdrop.py"))) {
 $TmpDir = $null
 try {
     if (-not $SrcDir) {
-        if (-not $DownloadUrl -or $DownloadUrl -eq "__QRDROP_ZIP_URL__") {
-            Write-Error "No local qrdrop.py found and no Supabase download URL configured. Set `$env:QRDROP_DOWNLOAD_URL or run inside the extracted folder."
-            exit 1
-        }
         $TmpDir = Join-Path ([System.IO.Path]::GetTempPath()) ("qrdrop_" + [guid]::NewGuid().ToString("N"))
         New-Item -ItemType Directory -Path $TmpDir | Out-Null
         $ZipPath = Join-Path $TmpDir "qrdrop.zip"
         $ExtractDir = Join-Path $TmpDir "extracted"
-        Write-Host "==> Downloading QRDrop from Supabase Storage..." -ForegroundColor Cyan
+        Write-Host "==> Downloading QRDrop from GitHub ($DownloadUrl)..." -ForegroundColor Cyan
         Invoke-WebRequest -Uri $DownloadUrl -OutFile $ZipPath -UseBasicParsing
         Expand-Archive -Path $ZipPath -DestinationPath $ExtractDir -Force
         if (Test-Path (Join-Path $ExtractDir "qrdrop.py")) {
@@ -67,7 +63,6 @@ python "%~dp0..\qrdrop.py" %*
 "@
     Set-Content -Path (Join-Path $BinDir "send.cmd") -Value $SendCmd -Encoding ASCII
 
-    # Add BinDir to User PATH cleanly
     $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
     if (-not $UserPath) { $UserPath = "" }
     $Parts = $UserPath -split ";" | Where-Object { $_ -ne "" }
