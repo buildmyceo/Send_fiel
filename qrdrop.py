@@ -67,10 +67,10 @@ def generate_app_icon_png(size: int) -> bytes:
         raw.append(0)  # PNG filter type 0 (None)
         dy = abs(y - cy) - (h / 2.0 - radius)
         t = y / max(1, h - 1)
-        # Deep slate-navy to vibrant electric blue gradient
-        bg_r = int(15 + (37 - 15) * t)
-        bg_g = int(23 + (99 - 23) * t)
-        bg_b = int(42 + (235 - 42) * t)
+        # Soft sky-blue to periwinkle gradient matching light minimalist UI
+        bg_r = int(96 + (79 - 96) * t)
+        bg_g = int(165 + (125 - 165) * t)
+        bg_b = int(250 + (243 - 250) * t)
 
         for x in range(w):
             dx = abs(x - cx) - (w / 2.0 - radius)

@@ -1,13 +1,13 @@
 {
-  "name": "QRDrop — Wi-Fi File Share",
-  "short_name": "QRDrop",
+  "name": "Send_fiel — Wi-Fi File Share",
+  "short_name": "Send_fiel",
   "description": "One-click local Wi-Fi file and text sharing across Mac, PC, iOS, and Android.",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0b1120",
-  "theme_color": "#2563eb",
+  "background_color": "#f6f8fc",
+  "theme_color": "#4f7df3",
   "icons": [
     {
       "src": "/icon-192.png",
