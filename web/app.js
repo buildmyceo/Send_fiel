@@ -291,8 +291,8 @@
 
   function renderHeader() {
     els.connectionSubtitle.textContent = state.isHost
-      ? `${state.hostName} · Host Dashboard`
-      : `Connected to ${state.hostName} on Wi-Fi`;
+      ? `${state.hostName} · Host`
+      : `Connected`;
 
     if (!state.isHost && !isStandalonePwa()) {
       els.installAppBtn.classList.remove("hidden");
@@ -354,25 +354,25 @@
     els.tunnelHelpBar.classList.remove("hidden");
 
     if (state.tunnelStatus === "starting") {
-      els.tunnelToggleBtn.textContent = "Starting HTTPS...";
+      els.tunnelToggleBtn.textContent = "Starting...";
       els.tunnelToggleBtn.disabled = true;
-      els.tunnelCardBtn.textContent = "Starting Tunnel...";
+      els.tunnelCardBtn.textContent = "Starting...";
       els.tunnelCardBtn.disabled = true;
-      els.tunnelHelpText.textContent = "Creating secure HTTPS link via Cloudflare...";
+      els.tunnelHelpText.textContent = "Connecting tunnel...";
     } else if (state.tunnelStatus === "active") {
-      els.tunnelToggleBtn.textContent = "Stop HTTPS Tunnel";
+      els.tunnelToggleBtn.textContent = "Stop Tunnel";
       els.tunnelToggleBtn.disabled = false;
       els.tunnelCardBtn.textContent = "Stop Tunnel";
       els.tunnelCardBtn.disabled = false;
-      els.tunnelHelpText.textContent = "HTTPS Tunnel active — works on Wi-Fi, 5G/4G, and behind VPNs (PIN auto-enabled).";
+      els.tunnelHelpText.textContent = "HTTPS Tunnel active.";
     } else {
-      els.tunnelToggleBtn.textContent = "Use HTTPS Tunnel";
+      els.tunnelToggleBtn.textContent = "HTTPS Tunnel";
       els.tunnelToggleBtn.disabled = false;
-      els.tunnelCardBtn.textContent = "Use HTTPS Tunnel";
+      els.tunnelCardBtn.textContent = "HTTPS Tunnel";
       els.tunnelCardBtn.disabled = false;
       els.tunnelHelpText.textContent = state.tunnelError
-        ? `Tunnel error: ${state.tunnelError}`
-        : "Phone won't open LAN IP? VPN, firewall, or Wi-Fi isolation may block local IPs.";
+        ? state.tunnelError
+        : "Blocked on Wi-Fi?";
     }
   }
 
@@ -387,8 +387,8 @@
       : withTokenParam(`${base}/?mode=send`);
 
     els.receiveQrHint.textContent = isInstall
-      ? "Scan on iPhone or Android, then tap 'Install Mobile App' (Add to Home Screen) to keep QRDrop on your phone."
-      : "Scan with your iPhone or Android camera to send photos, videos, or any files directly into your PC folder.";
+      ? "Scan, then Add to Home Screen."
+      : "Scan from phone to send.";
 
     els.receiveQrImg.src = qrImgSrc(targetUrl);
     els.receiveQrUrlText.textContent = targetUrl;
@@ -412,9 +412,9 @@
     const totalBytes = batchItems.reduce((acc, it) => acc + (it.size || 0), 0);
     els.pcSendQrTitle.textContent =
       batchItems.length === 1
-        ? `Scan to download "${batchItems[0].name}"`
-        : `Scan to download ${batchItems.length} files`;
-    els.pcSendQrSub.textContent = `Total size: ${formatSize(totalBytes)} · Also pushed live to connected devices`;
+        ? batchItems[0].name
+        : `${batchItems.length} files`;
+    els.pcSendQrSub.textContent = formatSize(totalBytes);
     els.pcSendQrImg.src = qrImgSrc(url);
     els.pcSendQrUrlText.textContent = url;
     els.pcSendQrUrlText.dataset.url = url;
@@ -1169,20 +1169,20 @@
 
     const HOW_STEPS = [
       {
-        title: "01 Scan QR",
-        body: "Point your iPhone or Android camera at the Receive QR code to open the upload page right away.",
+        title: "01 Scan",
+        body: "Scan Receive QR on your phone.",
       },
       {
-        title: "02 Send Either Way",
-        body: "Pick photos, videos, or folders on your phone to save to your PC, or drop files on PC to generate a Download QR.",
+        title: "02 Send",
+        body: "Drop files to create a Download QR.",
       },
       {
-        title: "03 Install Mobile App",
-        body: "Tap Install Mobile App (Add to Home Screen) to keep Send_file on your phone and share device-to-device anytime.",
+        title: "03 App",
+        body: "Add to Home Screen on iOS or Android.",
       },
       {
-        title: "04 Anywhere Tunnel",
-        body: "Behind a VPN, firewall, or mobile data? Click Use HTTPS Tunnel for a PIN-protected link that works anywhere.",
+        title: "04 Tunnel",
+        body: "Switch to HTTPS Tunnel behind VPNs.",
       },
     ];
 
