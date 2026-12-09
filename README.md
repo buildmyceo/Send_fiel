@@ -6,29 +6,30 @@ Send files between **Mac / Windows / Linux**, **iPhone / iPad**, and **Android**
 
 ## 1. Setup from GitHub
 
-### Option A: One-Line Remote Install (Mac / Linux / Windows)
-Once this repository is pushed to GitHub (`<USER>/<REPO>`):
-
+### Option A: Clone & Install (Recommended — Always Latest)
 - **Mac / Linux:**
   ```bash
-  curl -fsSL "https://raw.githubusercontent.com/buildmyceo/Send_fiel/main/install.sh" | bash
+  git clone https://github.com/buildmyceo/Send_fiel.git
+  cd Send_fiel
+  ./install.sh
   ```
 - **Windows (PowerShell):**
   ```powershell
-  irm "https://raw.githubusercontent.com/buildmyceo/Send_fiel/main/install.ps1" | iex
+  git clone https://github.com/buildmyceo/Send_fiel.git
+  cd Send_fiel
+  powershell -ExecutionPolicy Bypass -File .\install.ps1
+  ```
+
+### Option B: Download Script Only (No `git` Needed)
+- **Mac / Linux:**
+  ```bash
+  curl -fsSLO "https://raw.githubusercontent.com/buildmyceo/Send_fiel/main/install.sh" && bash install.sh && rm -f install.sh
+  ```
+- **Windows (PowerShell):**
+  ```powershell
+  irm "https://raw.githubusercontent.com/buildmyceo/Send_fiel/main/install.ps1" -OutFile install.ps1; powershell -ExecutionPolicy Bypass -File .\install.ps1; Remove-Item install.ps1
   ```
   *(If you fork or push under a different repo name, set `QRDROP_REPO="youruser/yourrepo"` before running.)*
-
-### Option B: Clone or Download ZIP from GitHub
-```bash
-git clone https://github.com/buildmyceo/Send_fiel.git
-cd Send_fiel
-./install.sh        # Mac / Linux
-```
-Or on Windows PowerShell inside the extracted folder:
-```powershell
-.\install.ps1
-```
 
 ---
 
