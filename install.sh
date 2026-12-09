@@ -10,7 +10,59 @@ QRDROP_REPO="${QRDROP_REPO:-buildmyceo/Send_fiel}"
 QRDROP_BRANCH="${QRDROP_BRANCH:-main}"
 DOWNLOAD_URL="${QRDROP_DOWNLOAD_URL:-https://github.com/$QRDROP_REPO/archive/refs/heads/$QRDROP_BRANCH.tar.gz}"
 
-echo "==> Installing QRDrop..."
+TMP_DIR=""
+cleanup() {
+  if [ -t 1 ]; then
+    printf '\033[?25h'
+  fi
+  if [ -n "$TMP_DIR" ] && [ -d "$TMP_DIR" ]; then
+    rm -rf "$TMP_DIR"
+  fi
+}
+trap cleanup EXIT
+
+show_welcome_banner() {
+  local -a art=(
+    '  ____  _____ _   _ ____         _____ ___ _____ _     '
+    ' / ___|| ____| \ | |  _ \       |  ___|_ _| ____| |    '
+    ' \___ \|  _| |  \| | | | |      | |_   | ||  _| | |    '
+    '  ___) | |___| |\  | |_| |      |  _|  | || |___| |___ '
+    ' |____/|_____|_| \_|____/ _____ |_|   |___|_____|_____|'
+    '                         |_____|                       '
+  )
+  local -a palette=(39 45 51 50 48 84 154 226 214 203 205 171 135 99)
+  local plen=${#palette[@]}
+
+  if [ ! -t 1 ]; then
+    echo ""
+    echo "  W E L C O M E   T O"
+    for line in "${art[@]}"; do
+      echo "$line"
+    done
+    echo ""
+    return
+  fi
+
+  printf '\n\033[?25l'
+  local frame row_idx cidx line
+  for frame in 0 1 2 3 4 5 6 7; do
+    if [ "$frame" -gt 0 ]; then
+      printf '\033[7A\r'
+    fi
+    cidx=${palette[$((frame % plen))]}
+    printf '  \033[1;38;5;%smW E L C O M E   T O\033[0m\n' "$cidx"
+    for row_idx in 0 1 2 3 4 5; do
+      cidx=${palette[$(((row_idx + frame) % plen))]}
+      line="${art[$row_idx]}"
+      printf '\033[1;38;5;%sm%s\033[0m\n' "$cidx" "$line"
+    done
+    sleep 0.07
+  done
+  printf '\033[?25h\n'
+}
+
+show_welcome_banner
+echo "==> Installing Send_fiel (QRDrop)..."
 
 PYTHON_BIN=""
 if command -v python3 >/dev/null 2>&1; then
@@ -30,14 +82,6 @@ if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
     SRC_DIR="$CANDIDATE_DIR"
   fi
 fi
-
-TMP_DIR=""
-cleanup() {
-  if [ -n "$TMP_DIR" ] && [ -d "$TMP_DIR" ]; then
-    rm -rf "$TMP_DIR"
-  fi
-}
-trap cleanup EXIT
 
 if [ -z "$SRC_DIR" ]; then
   TMP_DIR="$(mktemp -d)"
@@ -88,12 +132,16 @@ for rc in "$HOME/.zshrc" "$HOME/.bashrc" "$HOME/.bash_profile"; do
 done
 
 echo ""
-echo "QRDrop installed successfully!"
+if [ -t 1 ]; then
+  printf '\033[1;38;5;48mWelcome to Send_fiel — installed successfully!\033[0m\n'
+else
+  echo "Welcome to Send_fiel — installed successfully!"
+fi
 echo "  Installed to : $INSTALL_DIR"
 echo "  Command      : $BIN_DIR/send"
 echo ""
 echo "Usage:"
-echo "  send                  # Start QRDrop and open the webpage"
+echo "  send                  # Start Send_fiel and open the webpage"
 echo "  send --tunnel         # Start with Anywhere HTTPS Tunnel (works over VPN/5G)"
 echo "  send file1.pdf        # Share specific file(s) immediately via QR"
 echo ""

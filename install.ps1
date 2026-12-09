@@ -1,4 +1,4 @@
-# QRDrop Installer for Windows (PowerShell)
+﻿# QRDrop Installer for Windows (PowerShell)
 # Installs QRDrop to %LOCALAPPDATA%\QRDrop and registers the global `send` command.
 
 $ErrorActionPreference = "Stop"
@@ -9,7 +9,43 @@ $Repo = if ($env:QRDROP_REPO) { $env:QRDROP_REPO } else { "buildmyceo/Send_fiel"
 $Branch = if ($env:QRDROP_BRANCH) { $env:QRDROP_BRANCH } else { "main" }
 $DownloadUrl = if ($env:QRDROP_DOWNLOAD_URL) { $env:QRDROP_DOWNLOAD_URL } else { "https://github.com/$Repo/archive/refs/heads/$Branch.zip" }
 
-Write-Host "==> Installing QRDrop..." -ForegroundColor Cyan
+function Show-WelcomeBanner {
+    $art = @(
+        '  ____  _____ _   _ ____         _____ ___ _____ _     ',
+        ' / ___|| ____| \ | |  _ \       |  ___|_ _| ____| |    ',
+        ' \___ \|  _| |  \| | | | |      | |_   | ||  _| | |    ',
+        '  ___) | |___| |\  | |_| |      |  _|  | || |___| |___ ',
+        ' |____/|_____|_| \_|____/ _____ |_|   |___|_____|_____|',
+        '                         |_____|                       '
+    )
+    $colors = @("Cyan", "Blue", "Magenta", "Yellow", "Green", "Cyan", "Magenta")
+
+    if ([Console]::IsOutputRedirected) {
+        Write-Host ""
+        Write-Host "  W E L C O M E   T O"
+        foreach ($line in $art) { Write-Host $line }
+        Write-Host ""
+        return
+    }
+
+    $top = $Host.UI.RawUI.CursorPosition.Y
+    Write-Host ""
+    $startY = $Host.UI.RawUI.CursorPosition.Y
+    for ($frame = 0; $frame -lt 8; $frame++) {
+        try {
+            $Host.UI.RawUI.CursorPosition = New-Object System.Management.Automation.Host.Coordinates(0, $startY)
+        } catch {}
+        Write-Host ("  W E L C O M E   T O") -ForegroundColor $colors[$frame % $colors.Length]
+        for ($i = 0; $i -lt $art.Length; $i++) {
+            Write-Host $art[$i] -ForegroundColor $colors[($i + $frame) % $colors.Length]
+        }
+        Start-Sleep -Milliseconds 75
+    }
+    Write-Host ""
+}
+
+Show-WelcomeBanner
+Write-Host "==> Installing Send_fiel (QRDrop)..." -ForegroundColor Cyan
 
 $HasPy = (Get-Command py -ErrorAction SilentlyContinue) -or (Get-Command python -ErrorAction SilentlyContinue)
 if (-not $HasPy) {
@@ -73,7 +109,7 @@ python "%~dp0..\qrdrop.py" %*
     }
 
     Write-Host ""
-    Write-Host "QRDrop installed successfully!" -ForegroundColor Green
+    Write-Host "Welcome to Send_fiel — installed successfully!" -ForegroundColor Green
     Write-Host "  Installed to : $InstallDir"
     Write-Host "  Command      : $BinDir\send.cmd"
     Write-Host ""

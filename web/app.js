@@ -1145,6 +1145,17 @@
     setTimeout(() => renderInstallModal(), 500);
   }
 
+  // Welcome Splash auto-dismiss (every page open shows colorful Send_fiel welcome)
+  const welcomeSplash = $("welcomeSplash");
+  if (welcomeSplash) {
+    const dismissSplash = () => {
+      welcomeSplash.classList.add("fade-out");
+      setTimeout(() => welcomeSplash.classList.add("hidden"), 460);
+    };
+    welcomeSplash.addEventListener("click", dismissSplash);
+    setTimeout(dismissSplash, 1300);
+  }
+
   // Initial boot
   refreshInfo();
 })();

@@ -6,21 +6,30 @@
   <meta name="theme-color" content="#0b1120">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="QRDrop">
-  <title>QRDrop — Wi-Fi File Share</title>
+  <meta name="apple-mobile-web-app-title" content="Send_fiel">
+  <title>Send_fiel — Wi-Fi &amp; QR File Share</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="/icon-192.png">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+  <!-- Animated Colorful Welcome Splash (auto-dismisses after 1.3s or tap) -->
+  <div id="welcomeSplash" class="welcome-splash" aria-hidden="true">
+    <div class="welcome-splash-inner">
+      <div class="welcome-kicker">W E L C O M E &nbsp; T O</div>
+      <div class="welcome-title">SEND_FIEL</div>
+      <div class="welcome-sub">Instant QR &amp; Wi-Fi File Transfer</div>
+    </div>
+  </div>
+
   <div id="app" class="app-shell">
     <!-- Top Header -->
     <header class="topbar">
       <div class="brand">
-        <img src="/icon-192.png" alt="QRDrop" class="brand-icon">
+        <img src="/icon-192.png" alt="Send_fiel" class="brand-icon">
         <div>
-          <div class="brand-title">QRDrop</div>
+          <div class="brand-title gradient-brand">Send_fiel</div>
           <div id="connectionSubtitle" class="brand-sub">Connecting to local Wi-Fi...</div>
         </div>
       </div>

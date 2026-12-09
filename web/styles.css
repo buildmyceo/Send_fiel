@@ -71,9 +71,84 @@ html, body {
 }
 
 .brand-title {
-  font-size: 1.15rem;
-  font-weight: 700;
+  font-size: 1.2rem;
+  font-weight: 800;
   letter-spacing: -0.02em;
+}
+
+.gradient-brand {
+  background: linear-gradient(90deg, #38bdf8, #818cf8, #f472b6, #fbbf24, #34d399, #38bdf8);
+  background-size: 250% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: rainbowShift 5s linear infinite;
+}
+
+/* Welcome Splash Animation */
+.welcome-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at center, rgba(30, 41, 59, 0.96) 0%, rgba(11, 17, 32, 0.98) 70%);
+  backdrop-filter: blur(14px);
+  opacity: 1;
+  transition: opacity 0.45s ease, transform 0.45s ease;
+  cursor: pointer;
+}
+
+.welcome-splash.fade-out {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+
+.welcome-splash-inner {
+  text-align: center;
+  animation: welcomePop 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.welcome-kicker {
+  font-size: clamp(0.8rem, 2.2vw, 1rem);
+  font-weight: 700;
+  letter-spacing: 0.32em;
+  color: #93c5fd;
+  margin-bottom: 10px;
+}
+
+.welcome-title {
+  font-size: clamp(2.8rem, 11vw, 5.5rem);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.02;
+  background: linear-gradient(90deg, #38bdf8, #a78bfa, #f472b6, #facc15, #34d399, #38bdf8);
+  background-size: 260% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 8px 28px rgba(56, 189, 248, 0.35));
+  animation: rainbowShift 2.2s linear infinite;
+}
+
+.welcome-sub {
+  margin-top: 12px;
+  font-size: clamp(0.95rem, 2.5vw, 1.15rem);
+  color: #cbd5e1;
+  font-weight: 500;
+}
+
+@keyframes rainbowShift {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 260% 50%; }
+}
+
+@keyframes welcomePop {
+  0% { opacity: 0; transform: scale(0.86) translateY(14px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 
 .brand-sub {

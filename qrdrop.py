@@ -1421,6 +1421,56 @@ def register_cli_files(state: AppState, file_paths: List[str]) -> Optional[str]:
     return batch_id
 
 
+WELCOME_BANNER_LINES = (
+    r"  ____  _____ _   _ ____         _____ ___ _____ _     ",
+    r" / ___|| ____| \ | |  _ \       |  ___|_ _| ____| |    ",
+    r" \___ \|  _| |  \| | | | |      | |_   | ||  _| | |    ",
+    r"  ___) | |___| |\  | |_| |      |  _|  | || |___| |___ ",
+    r" |____/|_____|_| \_|____/ _____ |_|   |___|_____|_____|",
+    r"                         |_____|                       ",
+)
+
+RAINBOW_256 = (39, 45, 51, 50, 49, 48, 84, 118, 154, 190, 226, 220, 214, 208, 203, 205, 171, 135, 99, 75)
+
+
+def _render_banner_frame(shift: int) -> str:
+    n = len(RAINBOW_256)
+    sub_color = RAINBOW_256[shift % n]
+    out_lines = [f"  \x1b[1m\x1b[38;5;{sub_color}mW E L C O M E   T O\x1b[0m"]
+    for row_idx, line in enumerate(WELCOME_BANNER_LINES):
+        parts = []
+        for col_idx, ch in enumerate(line):
+            if ch == " ":
+                parts.append(" ")
+            else:
+                color = RAINBOW_256[(col_idx // 3 + row_idx + shift) % n]
+                parts.append(f"\x1b[1m\x1b[38;5;{color}m{ch}\x1b[0m")
+        out_lines.append("".join(parts))
+    return "\n".join(out_lines)
+
+
+def print_welcome_banner(animate: bool = True) -> None:
+    """Display a big colorful animated WELCOME TO SEND_FIEL banner in Terminal."""
+    if not sys.stdout.isatty() or not animate:
+        print("\n  W E L C O M E   T O")
+        print("\n".join(WELCOME_BANNER_LINES))
+        return
+
+    total_lines = len(WELCOME_BANNER_LINES) + 1  # subtitle + 6 art lines
+    sys.stdout.write("\n\x1b[?25l")
+    try:
+        for frame in range(10):
+            rendered = _render_banner_frame(frame)
+            if frame > 0:
+                sys.stdout.write(f"\x1b[{total_lines}A\r")
+            sys.stdout.write(rendered + "\n")
+            sys.stdout.flush()
+            time.sleep(0.06)
+    finally:
+        sys.stdout.write("\x1b[?25h")
+        sys.stdout.flush()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="QRDrop — Local Wi-Fi QR file transfer across PC, Mac, iOS, and Android")
     parser.add_argument("files", nargs="*", help="Optional files to immediately share from PC to mobile via QR")
@@ -1430,10 +1480,13 @@ def main() -> int:
     parser.add_argument("--pin", type=str, default=None, help="Custom 4-digit PIN when --lock is enabled")
     parser.add_argument("--tunnel", action="store_true", help="Start an HTTPS Cloudflare Quick Tunnel (works across VPN/firewall/5G)")
     parser.add_argument("--no-browser", action="store_true", help="Do not auto-open the PC dashboard in your browser")
+    parser.add_argument("--no-anim", action="store_true", help="Disable animated welcome banner")
     args = parser.parse_args()
 
     if platform.system() == "Windows":
         os.system("")  # Enable ANSI colors in Windows Terminal / cmd
+
+    print_welcome_banner(animate=not args.no_anim)
 
     port = pick_free_port(args.port)
     host_name = socket.gethostname().removesuffix(".local") or "My PC"
@@ -1474,8 +1527,8 @@ def main() -> int:
         qr_url = f"{primary_url}/?mode=send{token_param}"
         qr_label = "SCAN ON iPHONE OR ANDROID TO SEND FILES TO THIS PC"
 
-    print("\n" + "=" * 60)
-    print(f"  QRDrop running on {host_name} ({platform.system()})")
+    print("=" * 60)
+    print(f"  Send_fiel (QRDrop) running on {host_name} ({platform.system()})")
     print("=" * 60)
     print(f"  PC Dashboard  : http://127.0.0.1:{port}")
     print(f"  Mobile URL    : {primary_url}")
