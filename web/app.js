@@ -84,6 +84,10 @@
     switchHostModal: $("switchHostModal"),
     switchHostForm: $("switchHostForm"),
     switchHostInput: $("switchHostInput"),
+    helpBtn: $("helpBtn"),
+    helpModal: $("helpModal"),
+    helpTunnelAction: $("helpTunnelAction"),
+    helpStartTunnelBtn: $("helpStartTunnelBtn"),
     toast: $("toast"),
   };
 
@@ -258,6 +262,12 @@
     }
   });
 
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      document.querySelectorAll(".modal:not(.hidden)").forEach((m) => m.classList.add("hidden"));
+    }
+  });
+
   function renderInstallModal() {
     const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent);
     const isAndroid = /Android/i.test(navigator.userAgent);
@@ -344,6 +354,10 @@
   }
 
   function renderTunnelControls() {
+    if (els.helpTunnelAction) {
+      const canOffer = state.isHost && state.tunnelAvailable && state.tunnelStatus === "off";
+      els.helpTunnelAction.classList.toggle("hidden", !canOffer);
+    }
     if (!state.isHost || !state.tunnelAvailable) {
       els.tunnelToggleBtn.classList.add("hidden");
       els.tunnelHelpBar.classList.add("hidden");
@@ -1140,6 +1154,20 @@
     const dest = els.switchHostInput.value.trim();
     if (dest) window.location.href = dest;
   });
+
+  if (els.helpBtn) {
+    els.helpBtn.addEventListener("click", () => {
+      renderTunnelControls();
+      els.helpModal.classList.remove("hidden");
+    });
+  }
+
+  if (els.helpStartTunnelBtn) {
+    els.helpStartTunnelBtn.addEventListener("click", async () => {
+      closeModal("helpModal");
+      await toggleTunnel();
+    });
+  }
 
   // Register Service Worker for PWA
   if ("serviceWorker" in navigator) {
