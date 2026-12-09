@@ -47,6 +47,7 @@ WEB_DIR = APP_DIR / "web"
 DEFAULT_PORT = 8765
 CHUNK_SIZE = 65536
 DOWNLOAD_CHUNK_SIZE = 131072
+MAX_UPLOAD_CHUNK_BYTES = 50 * 1024 * 1024
 
 
 # ---------------------------------------------------------------------------
@@ -356,6 +357,24 @@ class SharedItem:
 
 
 @dataclass
+class ChunkedUploadSession:
+    id: str
+    file_name: str
+    expected_size: int
+    chunk_size: int
+    total_chunks: int
+    batch_id: str
+    target: str
+    sender_id: str
+    sender_name: str
+    save_to_pc: bool
+    dest_dir: pathlib.Path
+    part_path: pathlib.Path
+    received_chunks: set = field(default_factory=set)
+    write_lock: threading.Lock = field(default_factory=threading.Lock)
+
+
+@dataclass
 class ConnectedDevice:
     id: str
     name: str
@@ -483,6 +502,7 @@ class AppState:
         self.items: Dict[str, SharedItem] = {}
         self.item_order: List[str] = []
         self.batch_zips: Dict[str, pathlib.Path] = {}
+        self.chunk_uploads: Dict[str, ChunkedUploadSession] = {}
         self.devices: Dict[str, ConnectedDevice] = {}
         self.subscribers: Dict[str, queue.Queue] = {}
 
@@ -1050,6 +1070,22 @@ class QRDropHandler(http.server.BaseHTTPRequestHandler):
             self._handle_upload(qs)
             return
 
+        if path == "/api/upload/init":
+            self._handle_chunk_init()
+            return
+
+        if path == "/api/upload/chunk":
+            self._handle_chunk_part(qs)
+            return
+
+        if path == "/api/upload/complete":
+            self._handle_chunk_complete()
+            return
+
+        if path == "/api/upload/abort":
+            self._handle_chunk_abort()
+            return
+
         if path == "/api/text":
             body = self._read_json_body(max_bytes=2 * 1024 * 1024)
             if not body:
@@ -1379,6 +1415,187 @@ class QRDropHandler(http.server.BaseHTTPRequestHandler):
 
         self._send_json(200, {"ok": True, "items": created_items, "batchId": batch_id})
 
+    # -----------------------------------------------------------------------
+    # Chunked Upload Endpoints (Bypasses 100 MB Proxy/Tunnel Body Limits)
+    # -----------------------------------------------------------------------
+
+    def _handle_chunk_init(self) -> None:
+        body = self._read_json_body(max_bytes=65536)
+        if not body:
+            self._send_json(400, {"error": "Invalid JSON body"})
+            return
+
+        raw_name = str(body.get("fileName") or "file")
+        safe_name = sanitize_filename(raw_name)
+        try:
+            file_size = int(body.get("fileSize", -1))
+            chunk_size = int(body.get("chunkSize", 0))
+            total_chunks = int(body.get("totalChunks", 0))
+        except (TypeError, ValueError):
+            self._send_json(400, {"error": "Invalid file size or chunk parameters"})
+            return
+
+        if file_size < 0 or chunk_size <= 0 or chunk_size > MAX_UPLOAD_CHUNK_BYTES or total_chunks <= 0:
+            self._send_json(400, {"error": "Out-of-range chunk parameters"})
+            return
+        if file_size == 0:
+            if total_chunks != 1:
+                self._send_json(400, {"error": "Empty file must have 1 chunk"})
+                return
+        elif not ((total_chunks - 1) * chunk_size < file_size <= total_chunks * chunk_size):
+            self._send_json(400, {"error": "Chunk count does not match fileSize"})
+            return
+
+        target = str(body.get("target") or "pc")[:64]
+        sender_id = str(body.get("senderId") or "unknown")[:64]
+        sender_name = str(body.get("senderName") or "Device")[:48]
+        batch_id = str(body.get("batchId") or uuid.uuid4().hex[:10])[:32]
+        save_flag = body.get("saveToPc")
+        if isinstance(save_flag, bool):
+            save_to_pc = save_flag
+        else:
+            save_to_pc = target in ("pc", "all") and not self._is_host_client()
+
+        dest_dir = self.state.receive_dir if save_to_pc else self.state.temp_dir
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        upload_id = uuid.uuid4().hex
+        part_path = dest_dir / f".part_{upload_id}"
+        part_path.write_bytes(b"")
+
+        session = ChunkedUploadSession(
+            id=upload_id,
+            file_name=safe_name,
+            expected_size=file_size,
+            chunk_size=chunk_size,
+            total_chunks=total_chunks,
+            batch_id=batch_id,
+            target=target,
+            sender_id=sender_id,
+            sender_name=sender_name,
+            save_to_pc=save_to_pc,
+            dest_dir=dest_dir,
+            part_path=part_path,
+        )
+        with self.state.lock:
+            self.state.chunk_uploads[upload_id] = session
+        self._send_json(200, {"ok": True, "uploadId": upload_id})
+
+    def _handle_chunk_part(self, qs: Dict[str, List[str]]) -> None:
+        upload_id = (self.headers.get("X-Upload-Id") or qs.get("uploadId", [""])[0]).strip()
+        try:
+            index = int(self.headers.get("X-Chunk-Index") or qs.get("index", ["-1"])[0])
+        except ValueError:
+            index = -1
+
+        with self.state.lock:
+            session = self.state.chunk_uploads.get(upload_id)
+        if not session:
+            self.close_connection = True
+            self._send_json(404, {"error": "Upload session not found"})
+            return
+        if index < 0 or index >= session.total_chunks:
+            self.close_connection = True
+            self._send_json(400, {"error": "Invalid chunk index"})
+            return
+
+        if session.expected_size == 0:
+            expected_len = 0
+        elif index < session.total_chunks - 1:
+            expected_len = session.chunk_size
+        else:
+            expected_len = session.expected_size - index * session.chunk_size
+
+        try:
+            body_len = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            body_len = -1
+
+        if body_len != expected_len or body_len > MAX_UPLOAD_CHUNK_BYTES:
+            self.close_connection = True
+            self._send_json(400, {"error": f"Expected {expected_len} bytes for chunk {index}, got {body_len}"})
+            return
+
+        offset = index * session.chunk_size
+        written = 0
+        try:
+            with session.write_lock:
+                with session.part_path.open("r+b") as out:
+                    out.seek(offset)
+                    remaining = body_len
+                    while remaining > 0:
+                        buf = self.rfile.read(min(CHUNK_SIZE, remaining))
+                        if not buf:
+                            raise EOFError("Unexpected EOF during chunk upload")
+                        out.write(buf)
+                        written += len(buf)
+                        remaining -= len(buf)
+            if written != expected_len:
+                raise EOFError("Incomplete chunk received")
+            with session.write_lock:
+                session.received_chunks.add(index)
+                rec_count = len(session.received_chunks)
+        except Exception as exc:
+            self.close_connection = True
+            self._send_json(400, {"error": f"Chunk failed: {exc}"})
+            return
+
+        self._send_json(200, {"ok": True, "index": index, "received": rec_count})
+
+    def _handle_chunk_complete(self) -> None:
+        body = self._read_json_body(max_bytes=16384)
+        upload_id = str((body or {}).get("uploadId") or "").strip()
+        with self.state.lock:
+            session = self.state.chunk_uploads.get(upload_id)
+        if not session:
+            self._send_json(404, {"error": "Upload session not found"})
+            return
+
+        with session.write_lock:
+            if len(session.received_chunks) != session.total_chunks:
+                self._send_json(400, {
+                    "error": f"Missing chunks ({len(session.received_chunks)}/{session.total_chunks})"
+                })
+                return
+            actual_size = session.part_path.stat().st_size if session.part_path.is_file() else -1
+            if actual_size != session.expected_size:
+                self._send_json(400, {
+                    "error": f"Size mismatch ({actual_size} != {session.expected_size})"
+                })
+                return
+            final_path = unique_path(session.dest_dir, session.file_name)
+            os.replace(session.part_path, final_path)
+
+        with self.state.lock:
+            self.state.chunk_uploads.pop(upload_id, None)
+
+        mime, _ = mimetypes.guess_type(session.file_name)
+        item = SharedItem(
+            id=uuid.uuid4().hex[:12],
+            kind="file",
+            name=session.file_name,
+            size=session.expected_size,
+            mime=mime or "application/octet-stream",
+            batch_id=session.batch_id,
+            sender_id=session.sender_id,
+            sender_name=session.sender_name,
+            target=session.target,
+            saved_to_pc=session.save_to_pc,
+            created_at=time.time(),
+            path=str(final_path),
+            is_temp=not session.save_to_pc,
+        )
+        pub = self.state.add_item(item)
+        self._send_json(200, {"ok": True, "item": pub, "batchId": session.batch_id})
+
+    def _handle_chunk_abort(self) -> None:
+        body = self._read_json_body(max_bytes=16384)
+        upload_id = str((body or {}).get("uploadId") or "").strip()
+        with self.state.lock:
+            session = self.state.chunk_uploads.pop(upload_id, None)
+        if session:
+            session.part_path.unlink(missing_ok=True)
+        self._send_json(200, {"ok": True})
+
 
 class QRDropServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
@@ -1557,6 +1774,10 @@ def main() -> int:
         tunnel_manager.stop()
         server.shutdown()
         server.server_close()
+        with state.lock:
+            for sess in list(state.chunk_uploads.values()):
+                sess.part_path.unlink(missing_ok=True)
+            state.chunk_uploads.clear()
         shutil.rmtree(temp_dir, ignore_errors=True)
     return 0
 

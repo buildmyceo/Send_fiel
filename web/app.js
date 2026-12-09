@@ -678,8 +678,138 @@
   }
 
   // -------------------------------------------------------------------------
-  // Streaming Upload Engine (XMLHttpRequest + real-time progress)
+  // Streaming + Chunked Upload Engine (Bypasses 100 MB Proxy/Tunnel Limits)
   // -------------------------------------------------------------------------
+
+  const UPLOAD_CHUNK_SIZE = 20 * 1024 * 1024; // 20 MB per chunk (<100 MB Cloudflare cap)
+
+  function xhrPostBlob(url, blob, headers, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", url, true);
+      for (const [k, v] of Object.entries(headers || {})) {
+        xhr.setRequestHeader(k, v);
+      }
+      if (onProgress) {
+        xhr.upload.onprogress = onProgress;
+      }
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve(xhr.responseText);
+        } else {
+          reject(new Error(`HTTP ${xhr.status}`));
+        }
+      };
+      xhr.onerror = () => reject(new Error("Network error"));
+      xhr.onabort = () => reject(new Error("Aborted"));
+      xhr.send(blob);
+    });
+  }
+
+  async function uploadSingleFile(file, batchId, target, saveToPc, entry) {
+    const startTime = performance.now();
+    const updateProgress = (loadedBytes) => {
+      const elapsedSec = Math.max(0.05, (performance.now() - startTime) / 1000);
+      const mbps = (loadedBytes / (1024 * 1024)) / elapsedSec;
+      entry.pct = file.size > 0 ? Math.min(100, (loadedBytes / file.size) * 100) : 100;
+      entry.speedText = `${mbps.toFixed(1)} MB/s`;
+      renderUploads();
+    };
+
+    if (file.size <= UPLOAD_CHUNK_SIZE) {
+      await xhrPostBlob(
+        "/api/upload",
+        file,
+        authHeaders({
+          "Content-Type": "application/octet-stream",
+          "X-File-Name": encodeURIComponent(file.name),
+          "X-Batch-Id": batchId,
+          "X-Target": target,
+          "X-Sender-Id": state.deviceId,
+          "X-Sender-Name": encodeURIComponent(state.deviceName),
+          "X-Save-To-PC": saveToPc ? "true" : "false",
+        }),
+        (ev) => {
+          if (ev.lengthComputable) updateProgress(ev.loaded);
+        }
+      );
+      return;
+    }
+
+    // Large file: automatic 20 MB chunked upload with per-chunk retries
+    const totalChunks = Math.ceil(file.size / UPLOAD_CHUNK_SIZE);
+    const initRes = await fetch("/api/upload/init", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        fileName: file.name,
+        fileSize: file.size,
+        chunkSize: UPLOAD_CHUNK_SIZE,
+        totalChunks,
+        batchId,
+        target,
+        senderId: state.deviceId,
+        senderName: state.deviceName,
+        saveToPc,
+      }),
+    });
+    if (!initRes.ok) {
+      throw new Error(`Init failed (${initRes.status})`);
+    }
+    const initData = await initRes.json();
+    const uploadId = initData.uploadId;
+
+    try {
+      for (let idx = 0; idx < totalChunks; idx++) {
+        const start = idx * UPLOAD_CHUNK_SIZE;
+        const end = Math.min(file.size, start + UPLOAD_CHUNK_SIZE);
+        const slice = file.slice(start, end);
+
+        let sent = false;
+        let lastErr = null;
+        for (let attempt = 1; attempt <= 3 && !sent; attempt++) {
+          try {
+            await xhrPostBlob(
+              `/api/upload/chunk?uploadId=${encodeURIComponent(uploadId)}&index=${idx}`,
+              slice,
+              authHeaders({
+                "Content-Type": "application/octet-stream",
+                "X-Upload-Id": uploadId,
+                "X-Chunk-Index": String(idx),
+              }),
+              (ev) => {
+                if (ev.lengthComputable) updateProgress(start + ev.loaded);
+              }
+            );
+            sent = true;
+          } catch (err) {
+            lastErr = err;
+            if (attempt < 3) {
+              await new Promise((r) => setTimeout(r, attempt * 1000));
+            }
+          }
+        }
+        if (!sent) throw lastErr || new Error(`Chunk ${idx} failed`);
+        updateProgress(end);
+      }
+
+      const compRes = await fetch("/api/upload/complete", {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ uploadId }),
+      });
+      if (!compRes.ok) {
+        throw new Error(`Finalize failed (${compRes.status})`);
+      }
+    } catch (err) {
+      fetch("/api/upload/abort", {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ uploadId }),
+      }).catch(() => {});
+      throw err;
+    }
+  }
 
   function uploadFileList(fileList, target, saveToPc) {
     const files = Array.from(fileList || []).filter((f) => f && f.size >= 0);
@@ -693,76 +823,52 @@
       els.mobileShareLastQrBtn.classList.remove("hidden");
     }
 
-    let completed = 0;
+    let okCount = 0;
+    const batchUids = [];
 
-    for (const file of files) {
-      const uid = "u_" + Math.random().toString(36).slice(2, 10);
-      const startTime = performance.now();
-      const entry = {
-        id: uid,
-        name: file.name,
-        size: file.size,
-        pct: 0,
-        speedText: "0 MB/s",
-        done: false,
-        error: false,
-      };
-      state.uploads.set(uid, entry);
-      renderUploads();
-
-      const xhr = new XMLHttpRequest();
-      xhr.open("POST", "/api/upload", true);
-      if (state.token) xhr.setRequestHeader("X-Auth-Token", state.token);
-      xhr.setRequestHeader("Content-Type", "application/octet-stream");
-      xhr.setRequestHeader("X-File-Name", encodeURIComponent(file.name));
-      xhr.setRequestHeader("X-Batch-Id", batchId);
-      xhr.setRequestHeader("X-Target", target);
-      xhr.setRequestHeader("X-Sender-Id", state.deviceId);
-      xhr.setRequestHeader("X-Sender-Name", encodeURIComponent(state.deviceName));
-      xhr.setRequestHeader("X-Save-To-PC", saveToPc ? "true" : "false");
-
-      xhr.upload.onprogress = (ev) => {
-        if (!ev.lengthComputable) return;
-        const elapsedSec = Math.max(0.05, (performance.now() - startTime) / 1000);
-        const mbps = (ev.loaded / (1024 * 1024)) / elapsedSec;
-        entry.pct = ev.total > 0 ? (ev.loaded / ev.total) * 100 : 100;
-        entry.speedText = `${mbps.toFixed(1)} MB/s`;
+    (async () => {
+      for (const file of files) {
+        const uid = "u_" + Math.random().toString(36).slice(2, 10);
+        batchUids.push(uid);
+        const entry = {
+          id: uid,
+          name: file.name,
+          size: file.size,
+          pct: 0,
+          speedText: "0 MB/s",
+          done: false,
+          error: false,
+        };
+        state.uploads.set(uid, entry);
         renderUploads();
-      };
 
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          await uploadSingleFile(file, batchId, target, saveToPc, entry);
           entry.pct = 100;
           entry.done = true;
-        } else {
+          okCount++;
+        } catch (_) {
           entry.error = true;
+          showToast(`Upload failed for ${file.name}`);
         }
-        completed++;
         renderUploads();
-        if (completed === files.length) {
-          setTimeout(() => {
-            for (const [k, v] of state.uploads.entries()) {
-              if (v.done) state.uploads.delete(k);
-            }
-            renderUploads();
-          }, 1600);
-          showToast(
-            state.isHost
-              ? `QR ready for ${files.length} file(s)!`
-              : `Sent ${files.length} file(s)!`
-          );
+      }
+
+      setTimeout(() => {
+        for (const uid of batchUids) {
+          const v = state.uploads.get(uid);
+          if (v && v.done) state.uploads.delete(uid);
         }
-      };
-
-      xhr.onerror = () => {
-        entry.error = true;
-        completed++;
         renderUploads();
-        showToast(`Upload failed for ${file.name}`);
-      };
-
-      xhr.send(file);
-    }
+      }, 1600);
+      if (okCount > 0) {
+        showToast(
+          state.isHost
+            ? `QR ready for ${okCount} file(s)!`
+            : `Sent ${okCount} file(s)!`
+        );
+      }
+    })();
   }
 
   // -------------------------------------------------------------------------
