@@ -1280,6 +1280,35 @@ body.is-remote .how-card { grid-column: span 12; }
   margin-top: 8px;
 }
 
+/* Bottom GitHub & Share Strip */
+.repo-strip {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 18px;
+  background: var(--card-inner);
+}
+
+.repo-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.repo-desc {
+  font-size: 0.84rem;
+  color: var(--secondary);
+}
+
+.repo-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 @media (min-width: 821px) {
   .dev-corner {
     position: fixed;

@@ -88,6 +88,8 @@
     helpModal: $("helpModal"),
     helpTunnelAction: $("helpTunnelAction"),
     helpStartTunnelBtn: $("helpStartTunnelBtn"),
+    qrRepoBtn: $("qrRepoBtn"),
+    shareRepoBtn: $("shareRepoBtn"),
     toast: $("toast"),
   };
 
@@ -1272,6 +1274,30 @@
     els.helpStartTunnelBtn.addEventListener("click", async () => {
       closeModal("helpModal");
       await toggleTunnel();
+    });
+  }
+
+  const REPO_URL = "https://github.com/buildmyceo/Send_fiel";
+
+  if (els.qrRepoBtn) {
+    els.qrRepoBtn.addEventListener("click", () => {
+      openQrModal("Send_file on GitHub", "Scan to view or install Send_file", REPO_URL);
+    });
+  }
+
+  if (els.shareRepoBtn) {
+    els.shareRepoBtn.addEventListener("click", async () => {
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: "Send_file — QR & Wi-Fi File Share",
+            text: "Free, zero-setup QR & Wi-Fi file sharing across Mac, PC, iOS & Android.",
+            url: REPO_URL,
+          });
+          return;
+        } catch (_) {}
+      }
+      await copyText(REPO_URL);
     });
   }
 

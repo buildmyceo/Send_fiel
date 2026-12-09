@@ -1,4 +1,4 @@
-const CACHE_NAME = "sendfile-bento-v9";
+const CACHE_NAME = "sendfile-bento-v10";
 const SHELL_ASSETS = ["/", "/styles.css", "/app.js", "/manifest.json", "/icon-192.png"];
 
 self.addEventListener("install", (event) => {
