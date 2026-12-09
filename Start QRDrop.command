@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 cd "$(dirname "$0")" || exit 1
-if command -v python3 >/dev/null 2>&1; then
-  exec python3 qrdrop.py "$@"
-elif command -v python >/dev/null 2>&1; then
-  exec python qrdrop.py "$@"
-else
-  echo "Python 3 is required. Install Python 3 from https://www.python.org or Homebrew (brew install python)."
-  read -r -p "Press Enter to exit..."
-  exit 1
-fi
+for py in "$(command -v python3 2>/dev/null || true)" /opt/homebrew/bin/python3 /usr/local/bin/python3; do
+  if [ -n "$py" ] && [ -x "$py" ] && "$py" -c "import sys; assert sys.version_info >= (3, 8)" >/dev/null 2>&1; then
+    exec "$py" qrdrop.py "$@"
+  fi
+done
+echo "Python 3 not found. Installing latest Python 3 via install.sh..."
+bash ./install.sh && exec send "$@"
+echo "Setup failed."
+read -r -p "Press Enter to exit..."
+exit 1

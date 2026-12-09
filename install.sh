@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# QRDrop Installer (macOS / Linux)
-# Installs QRDrop to ~/.qrdrop and registers the global `send` command.
+# Send_file (QRDrop) Installer (macOS / Linux)
+# Installs Send_file to ~/.qrdrop, verifies or installs latest Python 3,
+# and registers the global `send` command.
 
 INSTALL_DIR="${QRDROP_HOME:-$HOME/.qrdrop}"
 BIN_DIR="$HOME/.local/bin"
@@ -61,17 +62,84 @@ show_welcome_banner() {
   printf '\033[?25h\n'
 }
 
+test_real_python() {
+  local candidate="$1"
+  [ -n "$candidate" ] && [ -x "$candidate" ] || return 1
+  "$candidate" -c "import sys, http.server, zipfile; assert sys.version_info >= (3, 8)" >/dev/null 2>&1
+}
+
+find_real_python() {
+  local cand
+  for cand in \
+    "$(command -v python3 2>/dev/null || true)" \
+    "$(command -v python 2>/dev/null || true)" \
+    "/opt/homebrew/bin/python3" \
+    "/usr/local/bin/python3" \
+    "/Library/Frameworks/Python.framework/Versions/Current/bin/python3" \
+    "/usr/bin/python3"
+  do
+    if test_real_python "$cand"; then
+      echo "$cand"
+      return 0
+    fi
+  done
+  return 1
+}
+
+install_latest_python() {
+  local os_name
+  os_name="$(uname -s)"
+  echo "==> Python 3.8+ not found. Installing latest Python 3..."
+
+  if [ "$os_name" = "Darwin" ]; then
+    if command -v brew >/dev/null 2>&1; then
+      brew install python
+    else
+      local py_ver pkg_url pkg_path
+      py_ver="$(curl -fsSL "https://www.python.org/downloads/macos/" 2>/dev/null | grep -oE 'Latest Python 3 Release - Python 3\.[0-9]+\.[0-9]+' | head -n 1 | awk '{print $NF}' || true)"
+      py_ver="${py_ver:-3.15.3}"
+      pkg_url="https://www.python.org/ftp/python/${py_ver}/python-${py_ver}-macos11.pkg"
+      pkg_path="${TMP_DIR:-/tmp}/python-${py_ver}.pkg"
+      echo "==> Downloading official Python ${py_ver} installer for macOS..."
+      curl -fsSL "$pkg_url" -o "$pkg_path"
+      echo "==> Running macOS Python installer (may ask for your Mac password)..."
+      sudo installer -pkg "$pkg_path" -target /
+    fi
+  elif [ "$os_name" = "Linux" ]; then
+    if command -v apt-get >/dev/null 2>&1; then
+      sudo apt-get update && sudo apt-get install -y python3
+    elif command -v dnf >/dev/null 2>&1; then
+      sudo dnf install -y python3
+    elif command -v yum >/dev/null 2>&1; then
+      sudo yum install -y python3
+    elif command -v pacman >/dev/null 2>&1; then
+      sudo pacman -Sy --noconfirm python
+    elif command -v zypper >/dev/null 2>&1; then
+      sudo zypper install -y python3
+    elif command -v apk >/dev/null 2>&1; then
+      sudo apk add --no-cache python3
+    else
+      echo "Error: Could not auto-install Python 3 on this Linux distro. Please install python3." >&2
+      return 1
+    fi
+  else
+    echo "Error: Python 3 is required. Download from https://www.python.org/downloads/" >&2
+    return 1
+  fi
+}
+
 show_welcome_banner
 echo "==> Installing Send_file (QRDrop)..."
 
+TMP_DIR="$(mktemp -d)"
+
 PYTHON_BIN=""
-if command -v python3 >/dev/null 2>&1; then
-  PYTHON_BIN="$(command -v python3)"
-elif command -v python >/dev/null 2>&1; then
-  PYTHON_BIN="$(command -v python)"
-else
-  echo "Error: Python 3 is required. Install it from https://www.python.org or Homebrew (brew install python)." >&2
-  exit 1
+if ! PYTHON_BIN="$(find_real_python)"; then
+  install_latest_python
+  PYTHON_BIN="$(find_real_python)" || {
+    echo "Error: Python 3 installation failed." >&2
+    exit 1
+  }
 fi
 
 # Use local files if run inside a cloned/downloaded repo folder
@@ -84,8 +152,7 @@ if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
 fi
 
 if [ -z "$SRC_DIR" ]; then
-  TMP_DIR="$(mktemp -d)"
-  echo "==> Downloading QRDrop from GitHub ($DOWNLOAD_URL)..."
+  echo "==> Downloading Send_file from GitHub ($DOWNLOAD_URL)..."
   curl -fsSL "$DOWNLOAD_URL" -o "$TMP_DIR/qrdrop.tar.gz"
   mkdir -p "$TMP_DIR/extracted"
   tar -xzf "$TMP_DIR/qrdrop.tar.gz" -C "$TMP_DIR/extracted"
@@ -126,7 +193,7 @@ for rc in "$HOME/.zshrc" "$HOME/.bashrc" "$HOME/.bash_profile"; do
   if [ -f "$rc" ] || [ "$rc" = "$HOME/.zshrc" ]; then
     touch "$rc"
     if ! grep -Fq '.local/bin' "$rc"; then
-      printf '\n# Added by QRDrop installer\n%s\n' "$PATH_LINE" >> "$rc"
+      printf '\n# Added by Send_file installer\n%s\n' "$PATH_LINE" >> "$rc"
     fi
   fi
 done
@@ -138,6 +205,7 @@ else
   echo "Welcome to Send_file — installed successfully!"
 fi
 echo "  Installed to : $INSTALL_DIR"
+echo "  Python       : $PYTHON_BIN"
 echo "  Command      : $BIN_DIR/send"
 echo ""
 echo "Usage:"

@@ -1,6 +1,6 @@
 ﻿# Send_file (QRDrop) Installer for Windows (PowerShell)
-# Installs Send_file to %LOCALAPPDATA%\QRDrop, ensures a real Python 3 runtime
-# (never hitting the Microsoft Store WindowsApps stub), and registers `send`.
+# Installs Send_file to %LOCALAPPDATA%\QRDrop, finds or downloads the latest
+# Python 3 runtime (bypassing the Microsoft Store stub), and registers `send`.
 
 $ErrorActionPreference = "Stop"
 try {
@@ -56,8 +56,11 @@ function Test-RealPython {
     if (-not $ExePath) { return $null }
     if ($ExePath -like "*\Microsoft\WindowsApps\*") { return $null }
     if (-not (Test-Path $ExePath)) { return $null }
+
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     try {
-        $allArgs = $ExtraArgs + @("-c", "import sys; assert sys.version_info >= (3, 8); print(sys.executable)")
+        $allArgs = $ExtraArgs + @("-c", "import sys, http.server, zipfile; assert sys.version_info >= (3, 8); print(sys.executable)")
         $out = & $ExePath @allArgs 2>$null
         if ($LASTEXITCODE -eq 0 -and $out) {
             $resolved = ($out | Select-Object -Last 1).ToString().Trim()
@@ -65,26 +68,29 @@ function Test-RealPython {
                 return $resolved
             }
         }
-    } catch {}
+    } catch {
+    } finally {
+        $ErrorActionPreference = $prevPref
+    }
     return $null
 }
 
 function Find-RealPython {
     param([string]$LocalRuntimeDir)
 
-    # 1. Previously bundled portable runtime
+    # 1. Previously downloaded portable runtime
     $bundled = Join-Path $LocalRuntimeDir "python.exe"
     $ok = Test-RealPython $bundled
     if ($ok) { return $ok }
 
     # 2. Windows Python Launcher (py -3)
     $pyCmd = Get-Command py -ErrorAction SilentlyContinue
-    if ($pyCmd) {
+    if ($pyCmd -and $pyCmd.Source) {
         $ok = Test-RealPython $pyCmd.Source @("-3")
         if ($ok) { return $ok }
     }
 
-    # 3. Any python / python3 on PATH excluding Microsoft Store WindowsApps alias
+    # 3. Real python / python3 executables on PATH (never WindowsApps store stub)
     foreach ($name in @("python3", "python")) {
         $cmds = Get-Command $name -All -ErrorAction SilentlyContinue
         foreach ($cmd in $cmds) {
@@ -95,7 +101,7 @@ function Find-RealPython {
         }
     }
 
-    # 4. Standard Windows Python installation directories (even when not added to PATH)
+    # 4. Standard Windows Python installation directories (even when not on PATH)
     $patterns = @(
         (Join-Path $env:LOCALAPPDATA "Programs\Python\Python3*\python.exe"),
         (Join-Path $env:ProgramFiles "Python3*\python.exe"),
@@ -108,16 +114,27 @@ function Find-RealPython {
         $patterns += (Join-Path ${env:ProgramFiles(x86)} "Python3*\python.exe")
     }
     foreach ($pat in $patterns) {
-        $matches = Get-ChildItem -Path $pat -ErrorAction SilentlyContinue | Sort-Object FullName -Descending
-        foreach ($m in $matches) {
-            $ok = Test-RealPython $m.FullName
+        $foundExes = Get-ChildItem -Path $pat -ErrorAction SilentlyContinue | Sort-Object FullName -Descending
+        foreach ($item in $foundExes) {
+            $ok = Test-RealPython $item.FullName
             if ($ok) { return $ok }
         }
     }
     return $null
 }
 
-function Install-EmbeddedPython {
+function Get-LatestPythonVersion {
+    $fallback = "3.15.3"
+    try {
+        $resp = Invoke-WebRequest -Uri "https://www.python.org/downloads/windows/" -UseBasicParsing -TimeoutSec 10
+        if ($resp.Content -match "Latest Python 3 Release - Python (3\.\d+\.\d+)") {
+            return $Matches[1]
+        }
+    } catch {}
+    return $fallback
+}
+
+function Install-LatestPortablePython {
     param(
         [string]$TargetRuntimeDir,
         [string]$TempRoot
@@ -128,11 +145,19 @@ function Install-EmbeddedPython {
     } elseif (-not [Environment]::Is64BitOperatingSystem) {
         $arch = "win32"
     }
-    $pyUrl = "https://www.python.org/ftp/python/3.12.8/python-3.12.8-embed-$arch.zip"
+
+    $pyVer = Get-LatestPythonVersion
+    $pyUrl = "https://www.python.org/ftp/python/$pyVer/python-$pyVer-embed-$arch.zip"
     $pyZip = Join-Path $TempRoot "python-embed.zip"
 
-    Write-Host "==> Python 3 not found on system; installing portable Python 3.12 runtime..." -ForegroundColor Yellow
-    Invoke-WebRequest -Uri $pyUrl -OutFile $pyZip -UseBasicParsing
+    Write-Host "==> Python 3 not found. Downloading latest Python $pyVer ($arch)..." -ForegroundColor Yellow
+    try {
+        Invoke-WebRequest -Uri $pyUrl -OutFile $pyZip -UseBasicParsing
+    } catch {
+        $pyVer = "3.15.3"
+        $pyUrl = "https://www.python.org/ftp/python/$pyVer/python-$pyVer-embed-$arch.zip"
+        Invoke-WebRequest -Uri $pyUrl -OutFile $pyZip -UseBasicParsing
+    }
 
     if (Test-Path $TargetRuntimeDir) {
         Remove-Item -Path $TargetRuntimeDir -Recurse -Force
@@ -140,22 +165,26 @@ function Install-EmbeddedPython {
     New-Item -ItemType Directory -Path $TargetRuntimeDir -Force | Out-Null
     Expand-Archive -Path $pyZip -DestinationPath $TargetRuntimeDir -Force
 
-    # Allow importing qr_gen.py from parent Send_file folder
-    $pthFile = Join-Path $TargetRuntimeDir "python312._pth"
-    if (Test-Path $pthFile) {
-        Add-Content -Path $pthFile -Value ".." -Encoding ASCII
+    # Configure ._pth for ANY Python version so runtime\python.exe can import qr_gen.py in parent folder
+    $pthFiles = Get-ChildItem -Path $TargetRuntimeDir -Filter "python*._pth" -ErrorAction SilentlyContinue
+    foreach ($pf in $pthFiles) {
+        $content = Get-Content -Path $pf.FullName -Raw
+        if ($content -notmatch "(?m)^\.\.$") {
+            Add-Content -Path $pf.FullName -Value ".." -Encoding ASCII
+        }
     }
 
     $exe = Join-Path $TargetRuntimeDir "python.exe"
     $ok = Test-RealPython $exe
     if (-not $ok) {
-        throw "Portable Python runtime check failed at $exe"
+        throw "Portable Python $pyVer setup failed at $exe"
     }
+    Write-Host "==> Python $pyVer runtime ready!" -ForegroundColor Green
     return $ok
 }
 
 Show-WelcomeBanner
-Write-Host "==> Installing Send_file (QRDrop)..." -ForegroundColor Cyan
+Write-Host "==> Installing Send_file..." -ForegroundColor Cyan
 
 $SrcDir = $null
 if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot "qrdrop.py"))) {
@@ -184,7 +213,6 @@ try {
         }
     }
 
-    # Preserve existing runtime/ if present while updating app files
     New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
     New-Item -ItemType Directory -Path $BinDir -Force | Out-Null
 
@@ -196,7 +224,7 @@ try {
 
     $PythonExe = Find-RealPython -LocalRuntimeDir $RuntimeDir
     if (-not $PythonExe) {
-        $PythonExe = Install-EmbeddedPython -TargetRuntimeDir $RuntimeDir -TempRoot $TmpDir
+        $PythonExe = Install-LatestPortablePython -TargetRuntimeDir $RuntimeDir -TempRoot $TmpDir
     }
 
     $SendCmd = @"
@@ -213,7 +241,7 @@ where py >nul 2>nul && (
   py -3 "%~dp0..\qrdrop.py" %*
   exit /b %errorlevel%
 )
-echo Python runtime not found. Re-run Send_file install.ps1 to restore it.
+echo Python runtime missing. Re-run Send_file install.ps1 to download Python automatically.
 exit /b 1
 "@
     Set-Content -Path (Join-Path $BinDir "send.cmd") -Value $SendCmd -Encoding ASCII
@@ -224,6 +252,8 @@ exit /b 1
     if ($Parts -notcontains $BinDir) {
         $NewPath = ($Parts + $BinDir) -join ";"
         [Environment]::SetEnvironmentVariable("Path", $NewPath, "User")
+    }
+    if (($env:Path -split ";") -notcontains $BinDir) {
         $env:Path = "$env:Path;$BinDir"
     }
 
@@ -233,7 +263,7 @@ exit /b 1
     Write-Host "  Python       : $PythonExe"
     Write-Host "  Command      : $BinDir\send.cmd"
     Write-Host ""
-    Write-Host "Open a new terminal (or run directly) and type: send"
+    Write-Host "Open a new terminal and type: send"
 }
 finally {
     if ($TmpDir -and (Test-Path $TmpDir)) {
