@@ -1,4 +1,4 @@
-﻿# Send_file (QRDrop) Installer for Windows (PowerShell)
+# Send_file (QRDrop) Installer for Windows (PowerShell)
 # Installs Send_file to %LOCALAPPDATA%\QRDrop, finds or downloads the latest
 # Python 3 runtime (bypassing the Microsoft Store stub), and registers `send`.
 
