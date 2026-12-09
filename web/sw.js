@@ -1,4 +1,4 @@
-const CACHE_NAME = "sendfiel-shell-v2";
+const CACHE_NAME = "sendfiel-shell-v3";
 const SHELL_ASSETS = ["/", "/styles.css", "/app.js", "/manifest.json", "/icon-192.png"];
 
 self.addEventListener("install", (event) => {

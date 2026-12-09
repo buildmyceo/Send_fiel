@@ -1001,6 +1001,74 @@ html, body {
   to { opacity: 1; transform: translate(-50%, 0); }
 }
 
+/* Developer Corner Badge */
+.dev-corner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-self: center;
+  margin-top: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+}
+
+@media (min-width: 720px) {
+  .app-shell {
+    padding-bottom: 68px;
+  }
+  .dev-corner {
+    position: fixed;
+    right: 18px;
+    bottom: 16px;
+    z-index: 40;
+    margin-top: 0;
+  }
+  .dev-corner:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-hover);
+  }
+}
+
+.dev-label {
+  font-weight: 500;
+}
+
+.dev-sep {
+  opacity: 0.45;
+}
+
+.dev-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-strong);
+  text-decoration: none;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  transition: background 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.dev-link.insta:hover {
+  background: #fdf2f8;
+  color: #db2777;
+}
+
+.dev-link.github:hover {
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
