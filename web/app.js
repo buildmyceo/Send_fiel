@@ -272,13 +272,13 @@
       html = `
         <div class="install-step"><strong>1.</strong> Tap the <strong>Menu (&vellip;)</strong> icon in the top-right of Chrome / Edge / Samsung Internet.</div>
         <div class="install-step"><strong>2.</strong> Tap <strong>"Add to Home screen"</strong> or <strong>"Install app"</strong>.</div>
-        <div class="install-step"><strong>3.</strong> Tap <strong>Install / Add</strong> to place QRDrop right on your home screen.</div>
+        <div class="install-step"><strong>3.</strong> Tap <strong>Install / Add</strong> to place Send_file right on your home screen.</div>
       `;
     } else {
       html = `
         <div class="install-step"><strong>On iPhone / iPad:</strong> Open in Safari &rarr; Tap <strong>Share</strong> &rarr; <strong>Add to Home Screen</strong>.</div>
         <div class="install-step"><strong>On Android:</strong> Open in Chrome &rarr; Tap <strong>Menu (&vellip;)</strong> &rarr; <strong>Add to Home screen</strong>.</div>
-        <div class="install-step"><strong>On Desktop Chrome / Edge:</strong> Click the install icon in the address bar or menu &rarr; <strong>Install QRDrop</strong>.</div>
+        <div class="install-step"><strong>On Desktop Chrome / Edge:</strong> Click the install icon in the address bar or menu &rarr; <strong>Install Send_file</strong>.</div>
       `;
     }
     els.installInstructions.innerHTML = html;
@@ -480,6 +480,11 @@
   function createItemRow(item) {
     const row = document.createElement("div");
     row.className = "file-row";
+    if (item.kind === "text") {
+      row.classList.add("is-text");
+    } else if (item.savedToPc) {
+      row.classList.add("from-remote");
+    }
 
     const main = document.createElement("div");
     main.className = "file-main";
@@ -752,6 +757,7 @@
 
   function applyServerState(data) {
     state.isHost = Boolean(data.isHost);
+    document.body.classList.toggle("is-remote", !state.isHost);
     state.hostName = data.hostName || "PC";
     state.lockEnabled = Boolean(data.lockEnabled);
     state.tunnelAvailable = Boolean(data.tunnelAvailable);
@@ -1145,16 +1151,140 @@
     setTimeout(() => renderInstallModal(), 500);
   }
 
-  // Welcome Splash auto-dismiss (every page open shows colorful Send_file welcome)
+  // Welcome Splash auto-dismiss (every page open shows warm Send_file welcome)
   const welcomeSplash = $("welcomeSplash");
   if (welcomeSplash) {
     const dismissSplash = () => {
       welcomeSplash.classList.add("fade-out");
-      setTimeout(() => welcomeSplash.classList.add("hidden"), 460);
+      setTimeout(() => welcomeSplash.classList.add("hidden"), 480);
     };
     welcomeSplash.addEventListener("click", dismissSplash);
-    setTimeout(dismissSplash, 1300);
+    setTimeout(dismissSplash, 1050);
   }
+
+  // Single-Clock Quiet Motion Engine (Entrance, Green Halo Pulse, How It Works Steps)
+  function initMotionClock() {
+    const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const blocks = Array.from(document.querySelectorAll(".rise-block"));
+
+    const HOW_STEPS = [
+      {
+        title: "01 Scan QR",
+        body: "Point your iPhone or Android camera at the Receive QR code to open the upload page right away.",
+      },
+      {
+        title: "02 Send Either Way",
+        body: "Pick photos, videos, or folders on your phone to save to your PC, or drop files on PC to generate a Download QR.",
+      },
+      {
+        title: "03 Install Mobile App",
+        body: "Tap Install Mobile App (Add to Home Screen) to keep Send_file on your phone and share device-to-device anytime.",
+      },
+      {
+        title: "04 Anywhere Tunnel",
+        body: "Behind a VPN, firewall, or mobile data? Click Use HTTPS Tunnel for a PIN-protected link that works anywhere.",
+      },
+    ];
+
+    const howSlide = $("howSlide");
+    const howTitle = $("howTitle");
+    const howBody = $("howBody");
+    const howPill = $("howPill");
+    const howTabs = Array.from(document.querySelectorAll(".how-tab"));
+    const pulseHalo = $("pulseHalo");
+
+    let activeStep = 0;
+    let holdUntilMs = 0;
+    let lastAutoBucket = 0;
+
+    function setHowStep(idx, animateText) {
+      if (idx === activeStep && animateText) return;
+      activeStep = idx;
+      if (howPill) {
+        howPill.style.transform = `translateX(${idx * 100}%)`;
+      }
+      howTabs.forEach((btn, i) => {
+        const active = i === idx;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      const step = HOW_STEPS[idx];
+      if (!howSlide || !howTitle || !howBody || !animateText || reducedMotion) {
+        if (howTitle) howTitle.textContent = step.title;
+        if (howBody) howBody.textContent = step.body;
+        return;
+      }
+      howSlide.classList.add("leaving");
+      setTimeout(() => {
+        howTitle.textContent = step.title;
+        howBody.textContent = step.body;
+        howSlide.classList.remove("leaving");
+        howSlide.classList.add("entering");
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => howSlide.classList.remove("entering"));
+        });
+      }, 170);
+    }
+
+    howTabs.forEach((btn, i) => {
+      btn.addEventListener("click", () => {
+        const now = clockAnim ? Number(clockAnim.currentTime || 0) : performance.now();
+        holdUntilMs = now + 6500;
+        setHowStep(i, true);
+      });
+    });
+
+    if (reducedMotion) {
+      blocks.forEach((b) => b.classList.add("settled"));
+      setHowStep(0, false);
+      return;
+    }
+
+    // One hidden Web Animation acts as the shared clock for all quiet motion
+    const clockEl = document.createElement("span");
+    clockEl.style.display = "none";
+    document.body.appendChild(clockEl);
+    const clockAnim = typeof clockEl.animate === "function"
+      ? clockEl.animate([{ opacity: 1 }, { opacity: 1 }], { duration: 10000000, iterations: 1 })
+      : null;
+
+    function tick() {
+      const t = clockAnim ? Number(clockAnim.currentTime || 0) : performance.now();
+
+      // Staggered rise entrance (80ms step per block)
+      for (let i = 0; i < blocks.length; i++) {
+        if (t >= i * 80 && !blocks[i].classList.contains("settled")) {
+          blocks[i].classList.add("settled");
+        }
+      }
+
+      // Green live halo pulse every 1800ms (scale 1 -> 2.4, fade out)
+      if (pulseHalo) {
+        const p = (t % 1800) / 1800;
+        if (els.sseDot && els.sseDot.classList.contains("online")) {
+          const scale = 1 + p * 1.4;
+          const op = Math.max(0, 0.55 * (1 - p));
+          pulseHalo.style.transform = `scale(${scale.toFixed(3)})`;
+          pulseHalo.style.opacity = op.toFixed(3);
+        } else {
+          pulseHalo.style.opacity = "0";
+        }
+      }
+
+      // How It Works auto-advance every 2400ms unless user clicked & held
+      const bucket = Math.floor(t / 2400);
+      if (t >= holdUntilMs && bucket !== lastAutoBucket) {
+        lastAutoBucket = bucket;
+        setHowStep((activeStep + 1) % HOW_STEPS.length, true);
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  initMotionClock();
 
   // Initial boot
   refreshInfo();

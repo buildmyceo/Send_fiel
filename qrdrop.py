@@ -67,10 +67,10 @@ def generate_app_icon_png(size: int) -> bytes:
         raw.append(0)  # PNG filter type 0 (None)
         dy = abs(y - cy) - (h / 2.0 - radius)
         t = y / max(1, h - 1)
-        # Soft sky-blue to periwinkle gradient matching light minimalist UI
-        bg_r = int(96 + (79 - 96) * t)
-        bg_g = int(165 + (125 - 165) * t)
-        bg_b = int(250 + (243 - 250) * t)
+        # Signature warm editorial orange (#EE6A1F -> #DF5D14)
+        bg_r = int(238 + (223 - 238) * t)
+        bg_g = int(106 + (93 - 106) * t)
+        bg_b = int(31 + (20 - 31) * t)
 
         for x in range(w):
             dx = abs(x - cx) - (w / 2.0 - radius)
