@@ -73,10 +73,3 @@ VPNs (such as Cloudflare WARP), macOS Firewall / Local Network Privacy, or Wi-Fi
 - Tunnel mode automatically enables QR token + 4-digit PIN protection.
 
 ---
-
-## 4. Push Updates to GitHub
-
-```bash
-cd /Users/chintukumar/Send_fiel
-git push origin main
-```
